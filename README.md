@@ -1,6 +1,6 @@
 # StrideBanking — Transfer Quickstart (Pay My Bills)
 
-Full-stack **Pay My Bills** reference application inspired by `plaid/transfer-quickstart` and powered by StrideBanking (`/v1/transfers/*`).
+Full-stack **Pay My Bills** reference application powered by **StrideBanking** (`/v1/transfers/*`).
 
 ## Architecture
 - **`public/`**: Zero-build HTML/JS UI (`index.html`, `bills.html`, `bill-details.html`)
