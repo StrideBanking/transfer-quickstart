@@ -1,0 +1,15 @@
+{
+  "name": "stridebanking-transfer-quickstart",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Transfer Quickstart (Pay My Bills): Transfer Intent + Manual Auth/Transfer + Ledger + Sandbox Test Clocks",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env index.mjs",
+    "server": "node --env-file-if-exists=.env server/server.mjs",
+    "webhook": "node --env-file-if-exists=.env server/webhookServer.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

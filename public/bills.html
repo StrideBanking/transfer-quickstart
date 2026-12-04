@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pay My Bills — Dashboard</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 28px 16px; }
+      .wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 20px; }
+      .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px; }
+      button { border: 0; border-radius: 8px; padding: 8px 12px; font-weight: 600; cursor: pointer; font-size: 12px; }
+      .btn-intent { background: #059669; color: #fff; }
+      .btn-manual { background: #0f172a; color: #fff; }
+      .btn-sec { background: #e2e8f0; color: #0f172a; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+      th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; }
+      pre { background: #0f172a; color: #6ee7b7; padding: 12px; border-radius: 8px; font-size: 12px; overflow: auto; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1 style="margin:0;font-size:20px;">Pay My Bills — Transfer Dashboard</h1>
+          <div id="header-sub" style="font-size:12px;color:#64748b;margin-top:4px;">Loading...</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <a href="/index.html"><button class="btn-sec">Change Bank</button></a>
+          <a href="/bill-details.html"><button class="btn-sec">Payment History &amp; Details</button></a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0;font-size:16px;">Utility Bills</h2>
+        <table>
+          <thead>
+            <tr><th>Bill</th><th>Amount Due</th><th>Paid</th><th>Status</th><th>Pay via Two Flows</th></tr>
+          </thead>
+          <tbody id="bills-body"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0;font-size:16px;">Sandbox Debug Tools (Test Clocks, Settlement &amp; Webhooks)</h2>
+        <div id="clock-info" style="font-size:12px;color:#64748b;margin:8px 0;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-sec" onclick="createClock()">1. Create Test Clock</button>
+          <button class="btn-sec" onclick="advanceClock()">2. Advance Clock +2 Days</button>
+          <button class="btn-sec" onclick="fireWebhook()">3. Fire Transfer Webhook</button>
+          <button class="btn-sec" onclick="syncTransfers()">4. Sync Transfers</button>
+        </div>
+        <pre id="debug-out" style="margin-top:12px;display:none;"></pre>
+      </div>
+    </div>
+
+    <script>
+      let userId = null;
+
+      async function loadAll() {
+        const usersData = await (await fetch("/api/users")).json();
+        const user = usersData.users[0];
+        userId = user.id;
+        document.getElementById("header-sub").textContent = user.consentId
+          ? `User: ${user.username} | Bank: ${user.providerId}`
+          : `User: ${user.username} | Not linked — link a bank first`;
+
+        const data = await (await fetch(`/api/bills?userId=${encodeURIComponent(userId)}`)).json();
+        document.getElementById("clock-info").textContent = data.activeTestClockId
+          ? `Active Test Clock: ${data.activeTestClockId}`
+          : "No active Test Clock";
+
+        const tbody = document.getElementById("bills-body");
+        tbody.innerHTML = "";
+        for (const b of data.bills) {
+          const remaining = Math.max(0, b.amountDue - b.paidAmount);
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>${b.title}</strong></td>
+            <td>${b.amountDue.toFixed(2)} EGP</td>
+            <td>${b.paidAmount.toFixed(2)} EGP</td>
+            <td>${b.status}</td>
+            <td style="display:flex;gap:6px;">
+              <button class="btn-intent" onclick="pay('${b.id}', ${remaining}, 'intent')">Pay (Transfer Intent)</button>
+              <button class="btn-manual" onclick="pay('${b.id}', ${remaining}, 'manual')">Pay (Manual Auth+Transfer)</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+
+      async function pay(billId, amount, mode) {
+        if (amount <= 0) return alert("Bill is already paid!");
+        const res = await fetch(`/api/payments/${mode}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId, billId, amount }),
+        });
+        const data = await res.json();
+        showDebug(data);
+        await loadAll();
+      }
+
+      async function createClock() {
+        showDebug(await (await fetch("/api/debug/test-clocks", { method: "POST" })).json());
+        await loadAll();
+      }
+      async function advanceClock() {
+        showDebug(await (await fetch("/api/debug/test-clocks/advance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ advanceDays: 2 }),
+        })).json());
+      }
+      async function fireWebhook() {
+        showDebug(await (await fetch("/api/debug/fire-webhook", { method: "POST" })).json());
+      }
+      async function syncTransfers() {
+        showDebug(await (await fetch("/api/transfers/sync", { method: "POST" })).json());
+      }
+
+      function showDebug(obj) {
+        const pre = document.getElementById("debug-out");
+        pre.style.display = "block";
+        pre.textContent = JSON.stringify(obj, null, 2);
+      }
+
+      loadAll();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Payment History &amp; Settlement Simulator</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 28px 16px; }
+      .card { max-width: 900px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+      th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; }
+      button { border: 0; border-radius: 6px; padding: 6px 10px; font-weight: 600; cursor: pointer; font-size: 12px; background: #0f172a; color: #fff; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h1 style="margin:0;font-size:18px;">Transfer Payments &amp; Settlement Simulation</h1>
+        <a href="/bills.html"><button style="background:#e2e8f0;color:#0f172a;">&larr; Back to Bills</button></a>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Bill ID</th><th>Flow</th><th>Amount</th><th>Transfer ID</th><th>Status</th><th>Simulate</th></tr>
+        </thead>
+        <tbody id="payments-body"></tbody>
+      </table>
+    </div>
+    <script>
+      async function loadPayments() {
+        const usersData = await (await fetch("/api/users")).json();
+        const userId = usersData.users[0].id;
+        const data = await (await fetch(`/api/bills?userId=${encodeURIComponent(userId)}`)).json();
+        const tbody = document.getElementById("payments-body");
+        tbody.innerHTML = "";
+        for (const p of data.payments) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${p.billId}</td>
+            <td>${p.flow}</td>
+            <td>${Number(p.amount).toFixed(2)} ${p.currency}</td>
+            <td><code>${p.transferId}</code></td>
+            <td><strong>${p.status}</strong></td>
+            <td style="display:flex;gap:6px;">
+              <button onclick="simulate('${p.id}', 'settled')">Settle</button>
+              <button style="background:#dc2626;" onclick="simulate('${p.id}', 'returned')">Return</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+
+      async function simulate(paymentId, eventType) {
+        await fetch("/api/debug/simulate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paymentId, eventType }),
+        });
+        await loadPayments();
+      }
+
+      loadPayments();
+    </script>
+  </body>
+</html>
